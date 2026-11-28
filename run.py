@@ -16,19 +16,19 @@ port = 5555
 num_frames = 4 # number of frames to pass to model
 header_size = 28
 
-render = False
+render = True
 
-train = True
+train = False
 
 save = True
-load = False
+load = True
 
 save_steps = 10000 # min number of steps between saves
 
 model_number = "00"
 current_level = "stereo_madness"
 
-load_episode = 18255
+load_episode = 1418
 load_level = "stereo_madness"
 
 model_folder = f"saves/{a.code}_{m.code}{model_number}"

@@ -29,11 +29,11 @@ memory = deque(maxlen=15000)
 # Hyperparameters
 batch_size = 128
 min_to_train = 2000
-train_steps = 200000 # How many steps to decay epsilon for
-gamma = 0.99  # Discount factor
+train_steps = 70000 # How many steps to decay epsilon for
+gamma = 0.95  # Discount factor
 lr = 0.0001  # Learning rate
-eps_max = 0.9  # Exploration rate
-eps_min = 0.05
+eps_max = 0.5  # Exploration rate
+eps_min = 0.03
 tau = 0.005 # Small value, e.g., 0.5% update
 
 last_state = None

@@ -20,8 +20,9 @@ There will be diffrent "algo" files and model files to train with diffrent RL al
 
 ## Requirements
 
-- Geometry Dash 2.2081
-- Geode 5.11.2
+- Geometry Dash 2.2091
+- Geode SDK 6.0.0
+- Geode CLI 4.0.2
 - torch
 
 

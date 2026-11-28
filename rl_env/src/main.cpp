@@ -1,5 +1,7 @@
 #include <chrono>
 #include <string_view>
+#include <cstdint>
+#include <vector>
 
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -349,13 +351,6 @@ void initialize_texture()
     }
 
     CCDirector* director = CCDirector::sharedDirector();
-    CCScene* scene = director->getRunningScene();
-
-    if (!scene) 
-    {
-        log::error("Failed to fetch Running Scene");
-        return;
-    }
 
     auto size = director->getWinSize();
 
@@ -617,12 +612,12 @@ class $modify(MyGameLayer, GJBaseGameLayer)
 
 class $modify(MyPlayLayer, PlayLayer)
 {
-    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) 
+    bool init(GJGameLevel* level, bool dontCreateObjects) 
     {
         icon_manager.capture();
         icon_manager.apply_defaults();
 
-        if (!PlayLayer::init(level, useReplay, dontCreateObjects)) 
+        if (!PlayLayer::init(level, dontCreateObjects)) 
         {
             icon_manager.restore();
             return false;
@@ -631,6 +626,8 @@ class $modify(MyPlayLayer, PlayLayer)
         if (m_progressBar) {m_progressBar->setVisible(false);}
         if (m_percentageLabel) {m_percentageLabel->setVisible(false);}
         CCDirector::sharedDirector()->setDisplayStats(false);
+
+        PlayLayer::resetLevel(); // so it always has the same starting frame
 
         // settings that may have been changed
         load_settings();
@@ -772,12 +769,13 @@ class $modify(GameManager)
             id == "0115" || // Show FPS
             id == "0179" || // Hitboxes on Death
             id == "0129" || // Disable Portal Guide
-            id == "0060" || //Default Mini Icon	true
-            id == "0096" || //Switch Wave Trail Color	false
-            id == "0061" || //Switch Spider Teleport Color	false
-            id == "0062" || //Switch Dash Fire Color	false
-            id == "0145" || //Show Time	false
-            id == "0144"    //Audio Visualizer
+            id == "0060" || // Default Mini Icon
+            id == "0096" || // Switch Wave Trail Color	false
+            id == "0061" || // Switch Spider Teleport Color	false
+            id == "0062" || // Switch Dash Fire Color	false
+            id == "0145" || // Show Time	false
+            id == "0144" || // Audio Visualizer
+            id == "0197"	// Disable Wave Trail
         )
         {
             return false;
@@ -791,8 +789,10 @@ class $modify(GameManager)
             id == "0130" || // Enable Orb Guide
             id == "0140" || // Disable Orb Scale
             id == "0141" || // Disable Trigger Orb Scale
-            id == "0134" ||	//Hide Attempts	true
-            id == "0135" 	//Hide Practice Attempts
+            id == "0134" ||	// Hide Attempts
+            id == "0207" || // Disable Death Markers
+            id == "0196" || // Disable Player Trail
+            id == "0135" 	// Hide Practice Attempts
         )
         {
             return true;
