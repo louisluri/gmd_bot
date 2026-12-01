@@ -16,16 +16,16 @@ port = 5555
 num_frames = 4 # number of frames to pass to model
 header_size = 28
 
-render = True
+render = False
 
-train = False
+train = True
 
 save = True
-load = True
+load = False
 
-save_steps = 10000 # min number of steps between saves
+save_steps = 100000 # min number of steps between saves
 
-model_number = "00"
+model_number = "00sp"
 current_level = "stereo_madness"
 
 load_episode = 1418
@@ -76,8 +76,6 @@ with socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
 
         dead, won, quit, progress, width, height, nbytes = struct.unpack("!7I", header)
 
-        percent = progress / 100.0
-
         #if restart:
         #    print(f"dead: {dead}, won: {won}, quit: {quit}, percent: {progress/100.0}%, \nwidth: {width}, height: {height}, bytes: {nbytes}")
         if nbytes != width * height:
@@ -85,13 +83,15 @@ with socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
 
         if dead or won or quit:
 
+            percent = progress / 100.0
+
             if train:
-                if a.step_model(percent, get_reward(dead, won), None, dead, won, quit, save_pending):
+                if a.step_model(None, get_reward(dead, won), percent, dead, won, quit, save_pending):
                     save_pending = False
 
 
-            if dead: print(f"Player dead at {percent}%. Waiting for respawn...\n")
-            if won: print("Level won. Waiting for respawn...\n")
+            if dead: print(f"Player dead after {percent}%. Waiting for respawn...\n")
+            if won: print(f"Level won after {percent}%. Waiting for respawn...\n")
             if quit: 
                 print("Level quit.\n")
                 break
@@ -114,7 +114,7 @@ with socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
             h.reset_buffer(frames, x, num_frames)
 
             if train:
-                action = a.step_model(percent, None, h.get_observation(frames))
+                action = a.step_model(h.get_observation(frames))
             else:
                 action = a.infer(h.get_observation(frames))
 
@@ -123,7 +123,7 @@ with socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
             h.add_frame(frames, x)
 
             if train:
-                action = a.step_model(percent, get_reward(dead, won), h.get_observation(frames))
+                action = a.step_model(h.get_observation(frames), get_reward(dead, won))
             else:
                 action = a.infer(h.get_observation(frames))
 

@@ -10,12 +10,8 @@ namespace rl
 {
     RLSettings settings;       
     IconManager icon_manager{};
-    SimulationState sim;      
-
-    bool dead = false;
-    bool won = false;
-    bool quit = false;
-    uint32_t terminal_progress = 0;
+    SimulationState sim;
+    TerminalState terminal;
     
     void IconManager::capture() 
     {
@@ -104,6 +100,9 @@ void load_settings()
     settings.render_scale = static_cast<int>(
         mod->getSettingValue<int64_t>("render-scale")
     );
+
+    settings.use_startpos = 
+        mod->getSettingValue<bool>("use-startpos");
 }
 
 void reset_mod()
@@ -140,10 +139,8 @@ void reset_mod()
     // Reset simulation
     sim = SimulationState{};
 
-    // Reset terminal flags
-    dead = false;
-    won = false;
-    quit = false;
+    // Reset terminal state
+    terminal = TerminalState{};
 
     icon_manager.restore();
 
@@ -158,4 +155,13 @@ void reset_sim()
     sim.injecting_input = false;
     sim.frame_requested = true;
     sim.reset_pending = false;
+}
+
+void reset_terminal()
+{
+    terminal.requested = false;
+    terminal.dead = false;
+    terminal.won = false;
+    terminal.quit = false;
+    terminal.progress = 0;
 }

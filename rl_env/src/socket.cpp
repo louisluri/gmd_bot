@@ -216,24 +216,21 @@ void receive_python_input()
         closesocket(python_socket);
         python_socket = INVALID_SOCKET;
     }
-
-    //log::info("Python sent: {}", message);
 }
 
 void capture_and_send_data()
 {
     if (!check_socket()) {return;}
 
-    if (sim.terminal_requested)
+    if (terminal.requested)
     {
-        if (!(dead || won || quit)) 
+        if (!(terminal.dead || terminal.won || terminal.quit)) 
         {
             log::error("Terminal requested but no terminal value set to true");
             return;
         }
 
-        FrameHeader header{htonl(dead), htonl(won), htonl(quit), 
-            htonl(terminal_progress), 
+        FrameHeader header{htonl(terminal.dead), htonl(terminal.won), htonl(terminal.quit), htonl(terminal.progress), 
             htonl(0), htonl(0), htonl(0)};
 
         if (!change_blocking_mode(python_socket, 0) ||
@@ -244,13 +241,11 @@ void capture_and_send_data()
 
         change_blocking_mode(python_socket, 1);
 
-        dead = false;
-        won = false;
-        quit = false;
-        sim.terminal_requested = false;
+        reset_terminal();
         return;
     }
-    else if (sim.reset_pending) {return;}
+
+    if (sim.reset_pending) {return;}
 
     CCDirector* director = CCDirector::sharedDirector();
     CCScene* scene = director->getRunningScene();
@@ -295,8 +290,7 @@ void capture_and_send_data()
 
     //log::info("Captured {}x{} frame, {} bytes", width, height, bytes);
 
-    FrameHeader header{htonl(0), htonl(0), htonl(0), 
-        htonl(static_cast<uint32_t>(PlayLayer::get()->getCurrentPercent() * 100.0f)), 
+    FrameHeader header{htonl(0), htonl(0), htonl(0), htonl(0), 
         htonl(width), htonl(height), htonl(bytes)};
 
     gray.resize(width * height);

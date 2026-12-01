@@ -7,12 +7,22 @@
 
 #include <chrono>
 #include <cstdint>
+#include <vector>
 
 using namespace geode::prelude;
 using namespace rl;
 
 class $modify(MyGameLayer, GJBaseGameLayer) 
 {
+    void handleButton(bool down, int button, bool player1) 
+    {
+        // Ignore real gameplay inputs during simulation
+        if (!sim.injecting_input) {return;}
+
+        // Otherwise process the input normally
+        GJBaseGameLayer::handleButton(down, button, player1);
+    }
+
     void update(float dt) 
     {
         // Allow non-gameplay layers to update normally
@@ -40,9 +50,8 @@ class $modify(MyGameLayer, GJBaseGameLayer)
                 last_time = now;
             }
         }
-        
 
-        if (sim.frame_requested || sim.terminal_requested) 
+        if (sim.frame_requested || terminal.requested) 
         {
             capture_and_send_data();
         }
@@ -74,19 +83,84 @@ class $modify(MyGameLayer, GJBaseGameLayer)
         sim.frame_requested = true;
         capture_and_send_data();
     }
-
-	void handleButton(bool down, int button, bool player1) 
-    {
-        // Ignore real gameplay inputs during simulation
-        if (!sim.injecting_input) {return;}
-
-        // Otherwise process the input normally
-        GJBaseGameLayer::handleButton(down, button, player1);
-    }
 };
 
 class $modify(MyPlayLayer, PlayLayer)
 {
+    struct Fields
+    {
+        std::vector<StartPosObject*> start_positions;
+        std::vector<uint32_t> start_percents;
+        size_t current_sp = 0;
+    };
+
+    uint32_t get_progress(uint32_t percent)
+    {
+        if (percent < m_fields->start_percents[m_fields->current_sp])
+        {
+            log::error("Current progress is less than start progress: {}, {}", 
+                percent, m_fields->start_percents[m_fields->current_sp]);
+            return 0;
+        }
+
+        return percent - m_fields->start_percents[m_fields->current_sp];
+    }
+
+    uint32_t position_to_percent(float x)
+    {
+        if (m_levelLength <= 0.0f)
+        {
+            return 0;
+        }
+
+        if (x > m_levelLength || x < 0)
+        {
+            log::error("Player x position is outside of level bounds: {}", x);
+        }
+
+        return static_cast<uint32_t>(std::clamp(x / m_levelLength, 0.0f, 1.0f) * 10000.0f);
+    }
+
+    void load_start_positions()
+    {
+        m_fields->start_positions.clear();
+        m_fields->start_percents.clear();
+        m_fields->current_sp = 0;
+
+        auto positions = getStartPosObjectsForCurrentMode();
+
+        m_fields->start_positions.push_back(nullptr); // Normal level start
+        m_fields->start_percents.push_back(0);
+
+        if (!positions) {return;}
+
+        for (size_t i = 0; i < positions->count(); ++i) 
+        {
+            StartPosObject* startpos = static_cast<StartPosObject*>(positions->objectAtIndex(i));
+
+            m_fields->start_positions.push_back(startpos);
+
+            if (m_levelLength <= 0.0f) 
+            {
+                log::error("Level length returning 0!");
+                m_fields->start_percents.push_back(0);
+            }
+            else if (!startpos) 
+            {
+                m_fields->start_percents.push_back(0);
+            }
+            else
+            {
+                m_fields->start_percents.push_back(position_to_percent(startpos->getPosition().x));
+            }
+        }
+
+        if (m_fields->start_percents.size() != m_fields->start_positions.size())
+        {
+            log::error("Start-position arrays have different sizes");
+        }
+    }
+
     bool init(GJGameLevel* level, bool dontCreateObjects) 
     {
         icon_manager.capture();
@@ -103,6 +177,8 @@ class $modify(MyPlayLayer, PlayLayer)
         // settings that may have been changed
         load_settings();
 
+        load_start_positions();
+
         // Set up socket
         initialize_socket();
 
@@ -110,6 +186,7 @@ class $modify(MyPlayLayer, PlayLayer)
         initialize_texture();
 
         reset_sim();
+        reset_terminal();
 
         sim.injecting_input = true;
         GJBaseGameLayer::handleButton(false, 1, true);
@@ -120,12 +197,34 @@ class $modify(MyPlayLayer, PlayLayer)
 
     void resetLevel()
     {
-        PlayLayer::resetLevel();
         if (settings.debug_logging) {log::info("resetLevel hook called");}
 
         sim.injecting_input = true;
         GJBaseGameLayer::handleButton(false, 1, true);
         sim.injecting_input = false;
+
+        if (!settings.use_startpos || m_fields->start_positions.empty()) 
+        {
+            setActiveStartPosObject(nullptr); // start at the beginning always
+            PlayLayer::resetLevel();
+        }
+        else
+        {
+            m_fields->current_sp = (m_fields->current_sp + 1) % m_fields->start_positions.size();
+
+            auto startPos = m_fields->start_positions[m_fields->current_sp];
+
+            if (startPos == m_startPosObject) 
+            {
+                // Avoid switchToStartPosObject() recursively calling resetLevel().
+                PlayLayer::resetLevel();
+            }
+            else 
+            {
+                // nullptr means the normal level beginning.
+                switchToStartPosObject(startPos);
+            }
+        }
 
         reset_sim();
     }
@@ -134,15 +233,15 @@ class $modify(MyPlayLayer, PlayLayer)
     {
         bool wasDead = m_playerDied;
 
-        terminal_progress = static_cast<uint32_t>(getCurrentPercent() * 100.0f);
+        terminal.progress = get_progress(position_to_percent(m_player1->getPositionX()));
 
         PlayLayer::destroyPlayer(player, cause);
 
         // Only report a death if the player actually died
         if (!wasDead && m_playerDied) 
         {
-            dead = true;
-            sim.terminal_requested = true;
+            terminal.dead = true;
+            terminal.requested = true;
             sim.reset_pending = true;
 
             if (settings.debug_logging) {log::info("Player actually died!");}
@@ -153,9 +252,9 @@ class $modify(MyPlayLayer, PlayLayer)
     {
         if (settings.debug_logging) {log::info("Level complete hook called!");}
 
-        terminal_progress = 10000; // 100%
-        won = true;
-        sim.terminal_requested = true;
+        terminal.progress = get_progress(10000); // 100%
+        terminal.won = true;
+        terminal.requested = true;
         sim.reset_pending = true;
 
         resetLevel(); // my reset level hook
@@ -165,15 +264,19 @@ class $modify(MyPlayLayer, PlayLayer)
     {
         if (python_socket != INVALID_SOCKET) 
         {
-            if (!sim.terminal_requested) 
+            if (!terminal.requested) 
             {
-                terminal_progress = static_cast<uint32_t>(getCurrentPercent() * 100.0f);
+                terminal.progress = get_progress(static_cast<uint32_t>(getCurrentPercent() * 100.0f));
             }
-            quit = true;
-            sim.terminal_requested = true;
+            terminal.quit = true;
+            terminal.requested = true;
 
             capture_and_send_data();
         }
+
+        m_fields->start_positions.clear();
+        m_fields->start_percents.clear();
+        m_fields->current_sp = 0;
 
         icon_manager.restore();
         

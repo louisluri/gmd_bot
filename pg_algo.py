@@ -66,7 +66,7 @@ def init(model_class, train, load_file, folder, resume_level):
                 group["lr"] = lr
 
             step = checkpoint['step']
-            #optim_step = checkpoint["optim_step"]
+            optim_step = checkpoint["optim_step"]
 
             if resume_level:
                 episode = checkpoint["episode"]
@@ -87,7 +87,7 @@ def infer(state):
     logits = m(prepare(state))
     return logits.argmax(dim=-1).item()
 
-def step_model(percent, reward, state, dead=False, won=False, quit=False, save_pending=False):
+def step_model(state, reward=None, percent=None, dead=False, won=False, quit=False, save_pending=False):
 
     global step, episode, optim_step
     global total_reward, step_counter

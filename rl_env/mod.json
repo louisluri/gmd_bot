@@ -15,6 +15,14 @@
 		"geode.node-ids": ">=v1.23.3"
 	},
 	"settings": {
+    "port": {
+        "type": "int",
+        "name": "Port",
+        "description": "TCP port used to communicate with Python",
+        "default": 5555,
+        "min": 1024,
+        "max": 65535
+    },
     "debug-logging": {
         "type": "bool",
         "name": "Debug Logging",
@@ -37,13 +45,11 @@
         "min": 1,
         "max": 16
     },
-    "port": {
-        "type": "int",
-        "name": "Port",
-        "description": "TCP port used to communicate with Python",
-        "default": 5555,
-        "min": 1024,
-        "max": 65535
+    "use-startpos": {
+        "type": "bool",
+        "name": "Use Start Positions",
+        "description": "Automaticly switches start positions between attempts. Highly reccomended for training but can turn on or off for evaluation/inference",
+        "default": true
     }
 }
 }

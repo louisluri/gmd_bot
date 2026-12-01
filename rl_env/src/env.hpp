@@ -10,6 +10,7 @@ namespace rl
         bool debug_logging = false;
         float step_dt = 1.0f / 240.0f;
         int render_scale = 4;
+        bool use_startpos = true;
     };
 
     struct IconManager 
@@ -43,18 +44,22 @@ namespace rl
 		bool step_requested = false;
 		bool injecting_input = false;
         bool frame_requested = false;
-        bool terminal_requested = false;
         bool reset_pending = false;
     };
+
+    struct TerminalState
+    {
+        bool requested = false;
+        bool dead = false;
+        bool won = false;
+        bool quit = false;
+        uint32_t progress = 0;
+    };  
 
     extern RLSettings settings;
     extern IconManager icon_manager;
     extern SimulationState sim;
-
-    extern bool dead;
-    extern bool won;
-    extern bool quit;
-    extern uint32_t terminal_progress;
+    extern TerminalState terminal;
 }
 
 void load_settings();
@@ -62,3 +67,5 @@ void load_settings();
 void reset_mod();
 
 void reset_sim();
+
+void reset_terminal();

@@ -117,7 +117,7 @@ def infer(state):
     q_values = m(prepare(state))
     return q_values.argmax(dim=-1).item()
 
-def step_model(percent, reward, state, dead=False, won=False, quit=False, save_pending=False):
+def step_model(state, reward=None, percent=None, dead=False, won=False, quit=False, save_pending=False):
 
     global step, episode, optim_step
     global total_reward, level_steps, history
