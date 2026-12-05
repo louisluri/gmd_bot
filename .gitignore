@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .vscode/
 saves
+macros
 .agents
 .aws
 .codex

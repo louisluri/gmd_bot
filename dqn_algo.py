@@ -24,16 +24,16 @@ def soft_update(model, target_model, tau):
     for target_param, param in zip(target_model.parameters(), model.parameters()):
         target_param.data.copy_(tau * param.data + (1.0 - tau) * target_param.data)
 
-memory = deque(maxlen=15000)
+memory = deque(maxlen=20000)
 
 # Hyperparameters
 batch_size = 128
 min_to_train = 2000
-train_steps = 70000 # How many steps to decay epsilon for
-gamma = 0.95  # Discount factor
+train_steps = 80000 # How many steps to decay epsilon for
+gamma = 0.99  # Discount factor
 lr = 0.0001  # Learning rate
-eps_max = 0.5  # Exploration rate
-eps_min = 0.03
+eps_max = 0.9  # Exploration rate
+eps_min = 0.01
 tau = 0.005 # Small value, e.g., 0.5% update
 
 last_state = None
@@ -87,13 +87,13 @@ def init(model_class, train, load_file, folder, resume_level):
             for group in o.param_groups:
                 group["lr"] = lr
 
-            step = checkpoint['step']
-            optim_step = checkpoint["optim_step"]
-
-            if resume_level:
-                episode = checkpoint["episode"]
-
             print(f"Learning rate: {o.param_groups[0]['lr']:.8e}")
+
+        step = checkpoint['step']
+        optim_step = checkpoint["optim_step"]
+
+        if resume_level:
+            episode = checkpoint["episode"]
 
         print(f"Checkpoint loaded! Step: {step}, Episode: {episode}, Optim_step: {optim_step}")
     else:
@@ -181,7 +181,10 @@ def step_model(state, reward=None, percent=None, dead=False, won=False, quit=Fal
             history = []
             return True
     else:
-        current_eps = max(eps_min, eps_max - (eps_max - eps_min) * (level_steps / train_steps))  # Linear decay of epsilon
+        if episode % 3 == 1:
+            current_eps = 0
+        else:
+            current_eps = max(eps_min, eps_max - (eps_max - eps_min) * (level_steps / train_steps))  # Linear decay of epsilon
 
         m.eval()  # Set to evaluation mode
         with torch.no_grad(): # Dont waste resources on calculating gradients

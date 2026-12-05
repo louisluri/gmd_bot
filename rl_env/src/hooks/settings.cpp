@@ -44,7 +44,7 @@ class $modify(MyMenuLayer, MenuLayer)
 
     void onResetMod(CCObject*)
     {
-        reset_mod();
+        rl::reset_mod();
 
         FLAlertLayer::create(
             "RL Mod",

@@ -65,13 +65,13 @@ def init(model_class, train, load_file, folder, resume_level):
             for group in o.param_groups:
                 group["lr"] = lr
 
-            step = checkpoint['step']
-            optim_step = checkpoint["optim_step"]
-
-            if resume_level:
-                episode = checkpoint["episode"]
-                
             print(f"Learning rate: {o.param_groups[0]['lr']:.8e}")
+
+        step = checkpoint['step']
+        optim_step = checkpoint["optim_step"]
+
+        if resume_level:
+            episode = checkpoint["episode"]
 
         print(f"Checkpoint loaded! Step: {step}, Episode: {episode}, Optim_step: {optim_step}")
     else:

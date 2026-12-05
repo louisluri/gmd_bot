@@ -23,12 +23,6 @@
         "min": 1024,
         "max": 65535
     },
-    "debug-logging": {
-        "type": "bool",
-        "name": "Debug Logging",
-        "description": "Enable additional RL environment logs",
-        "default": false
-    },
     "step-size": {
         "type": "int",
         "name": "Simulation Step Size",
@@ -45,11 +39,29 @@
         "min": 1,
         "max": 16
     },
+    "debug-logging": {
+        "type": "bool",
+        "name": "Debug Logging",
+        "description": "Enable additional RL environment logs",
+        "default": false
+    },
     "use-startpos": {
         "type": "bool",
         "name": "Use Start Positions",
         "description": "Automaticly switches start positions between attempts. Highly reccomended for training but can turn on or off for evaluation/inference",
         "default": true
+    },
+    "record-mode": {
+        "type": "bool",
+        "name": "Recording Mode",
+        "description": "Disables frame stepping and socket connection. Just records and saves frames and actions to a file on your pc, so you can train the model based on your actions. Reccomended to turn off use startpos while in this mode",
+        "default": false
+    },
+    "synchronous": {
+        "type": "bool",
+        "name": "Synchronous",
+        "description": "Syncs game updates with your step size so it always appears at 1x speed. Especialy useful for recording mode or evaluation",
+        "default": false
     }
 }
 }

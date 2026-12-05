@@ -1,5 +1,6 @@
 #include "env.hpp"
 #include "socket.hpp"
+#include "capture.hpp"
 
 #include <Geode/Geode.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
@@ -14,10 +15,19 @@ using namespace rl;
 
 class $modify(MyGameLayer, GJBaseGameLayer) 
 {
+    struct Fields
+    {
+        float accumulated_dt = 0.0f;
+    };
+
     void handleButton(bool down, int button, bool player1) 
     {
         // Ignore real gameplay inputs during simulation
-        if (!sim.injecting_input) {return;}
+        if (!sim.injecting_input)
+        {
+            if (settings.record_mode) {sim.jump_requested = down;}
+            return;
+        }
 
         // Otherwise process the input normally
         GJBaseGameLayer::handleButton(down, button, player1);
@@ -51,16 +61,55 @@ class $modify(MyGameLayer, GJBaseGameLayer)
             }
         }
 
-        if (sim.frame_requested || terminal.requested) 
+        if (!settings.record_mode)
         {
-            capture_and_send_data();
+            if (terminal.requested)
+            {
+                send_terminal_packet();
+                return;
+            }
+            else if (sim.frame_requested) 
+            {
+                capture_and_send_data();
+            }
+
+            // Check whether Python sent a command
+            receive_python_input();
+        }
+        else 
+        {
+            if (sim.frame_requested)
+            {
+                capture_frame();
+                record_frame(false);
+
+                sim.frame_requested = false;
+            }
+            sim.step_requested = true;
         }
 
-        // Check whether Python sent a command
-        receive_python_input();
-
+        if (settings.synchronous)
+        {
+            m_fields->accumulated_dt = std::min(
+                m_fields->accumulated_dt + dt,
+                settings.step_dt * 2
+            );
+        }
+        
         // Wait for Python to request a step
         if (!sim.step_requested) {return;}
+
+        if (settings.synchronous)
+        {
+            if (m_fields->accumulated_dt < settings.step_dt)
+            {
+                return;
+            }
+            else
+            {
+                m_fields->accumulated_dt -= settings.step_dt;
+            }
+        }
 
 		sim.step_requested = false;
 
@@ -79,9 +128,19 @@ class $modify(MyGameLayer, GJBaseGameLayer)
 
         if (settings.debug_logging) {successful_updates++;}
 
-        // request another frame
-        sim.frame_requested = true;
-        capture_and_send_data();
+        if (!settings.record_mode)
+        {
+            // request another frame
+            sim.frame_requested = true;
+
+            if (terminal.requested) {send_terminal_packet();}
+            else if (sim.frame_requested) {capture_and_send_data();}
+        }
+        else
+        {
+            capture_frame();
+            record_frame(sim.jump_held);
+        }
     }
 };
 
@@ -226,6 +285,9 @@ class $modify(MyPlayLayer, PlayLayer)
             }
         }
 
+        recorded_frames.clear();
+        recorded_actions.clear();
+
         reset_sim();
     }
     
@@ -248,14 +310,23 @@ class $modify(MyPlayLayer, PlayLayer)
         }
     }
 
-    void levelComplete() 
+    void playEndAnimationToPos(cocos2d::CCPoint position)
     {
-        if (settings.debug_logging) {log::info("Level complete hook called!");}
+        if (settings.debug_logging) {log::info("End anim hook called!");}
+
+        if (settings.record_mode) {save_recording();}
 
         terminal.progress = get_progress(10000); // 100%
         terminal.won = true;
         terminal.requested = true;
         sim.reset_pending = true;
+
+        PlayLayer::playEndAnimationToPos(position);
+    }
+
+    void levelComplete() 
+    {
+        if (settings.debug_logging) {log::info("Level complete hook called!");}
 
         resetLevel(); // my reset level hook
     }
@@ -271,7 +342,7 @@ class $modify(MyPlayLayer, PlayLayer)
             terminal.quit = true;
             terminal.requested = true;
 
-            capture_and_send_data();
+            send_terminal_packet();
         }
 
         m_fields->start_positions.clear();

@@ -1,10 +1,10 @@
 #include "env.hpp"
 #include "socket.hpp"
+#include "capture.hpp"
 
 #include <Geode/Geode.hpp>
 
 using namespace geode::prelude;
-using namespace rl;
 
 namespace rl
 {
@@ -82,16 +82,13 @@ namespace rl
     }
 }
 
-void load_settings()
+void rl::load_settings()
 {
     auto* mod = Mod::get();
 
     settings.port = static_cast<int>(
         mod->getSettingValue<int64_t>("port")
     );
-
-    settings.debug_logging =
-        mod->getSettingValue<bool>("debug-logging");
 
     settings.step_dt = 1.0f / static_cast<int>(
         mod->getSettingValue<int64_t>("step-size")
@@ -101,11 +98,20 @@ void load_settings()
         mod->getSettingValue<int64_t>("render-scale")
     );
 
+    settings.debug_logging =
+        mod->getSettingValue<bool>("debug-logging");
+
     settings.use_startpos = 
         mod->getSettingValue<bool>("use-startpos");
+
+    settings.record_mode = 
+        mod->getSettingValue<bool>("record-mode");
+
+    settings.synchronous = 
+        mod->getSettingValue<bool>("synchronous");
 }
 
-void reset_mod()
+void rl::reset_mod()
 {
     // Close Python connection
     if (python_socket != INVALID_SOCKET) {
@@ -147,7 +153,7 @@ void reset_mod()
     log::info("RL mod successfully reset!");
 }
 
-void reset_sim()
+void rl::reset_sim()
 {
     sim.jump_requested = false;
     sim.jump_held = false;
@@ -157,7 +163,7 @@ void reset_sim()
     sim.reset_pending = false;
 }
 
-void reset_terminal()
+void rl::reset_terminal()
 {
     terminal.requested = false;
     terminal.dead = false;

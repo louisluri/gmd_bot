@@ -1,10 +1,10 @@
 #include "env.hpp"
 #include "socket.hpp"
+#include "capture.hpp"
 
 #include <Geode/Geode.hpp>
 
 using namespace geode::prelude;
-using namespace rl;
 
 namespace rl
 {
@@ -12,35 +12,9 @@ namespace rl
     SOCKET python_socket = INVALID_SOCKET;
     bool socket_initialized = false;
     bool p_socket_initialized = false;
-
-    CCRenderTexture* texture = nullptr;
-    std::vector<uint8_t> gray;
 }
 
-void initialize_texture()
-{
-    if (texture) {
-        texture->release();
-        texture = nullptr;
-    }
-
-    CCDirector* director = CCDirector::sharedDirector();
-
-    auto size = director->getWinSize();
-
-    texture = CCRenderTexture::create(static_cast<int>(size.width / settings.render_scale), 
-                                        static_cast<int>(size.height / settings.render_scale));
-
-    if (!texture) 
-    {
-        log::error("Failed to create RenderTexture");
-        return;
-    }
-
-    texture->retain();
-}
-
-bool change_blocking_mode(SOCKET &socket, u_long mode)
+bool rl::change_blocking_mode(SOCKET &socket, u_long mode)
 { // returns false to abort outer function
     if (ioctlsocket(socket, FIONBIO, &mode) == SOCKET_ERROR)
         {
@@ -53,7 +27,7 @@ bool change_blocking_mode(SOCKET &socket, u_long mode)
     return true;
 }
 
-void initialize_socket()
+void rl::initialize_socket()
 {
     if (socket_initialized) {return;}
 
@@ -110,7 +84,7 @@ void initialize_socket()
     log::info("Socket listening on port {}!", settings.port);
 }
 
-bool check_socket()
+bool rl::check_socket()
 { // return false to abort outer function
     if (!socket_initialized) {return false;}
 
@@ -146,13 +120,25 @@ bool check_socket()
                 return false;
             }
             sim.frame_requested = true;
+
+            std::vector<uint32_t> meta = {htonl(width), htonl(height), htonl(bytes)};
+
+            if (!change_blocking_mode(python_socket, 0) ||
+                !send_data(meta.data(), meta.size() * sizeof(uint32_t)) ||
+                !change_blocking_mode(python_socket, 1))
+            {
+                log::error("Failed to send frame data: {}", WSAGetLastError());
+                closesocket(python_socket);
+                python_socket = INVALID_SOCKET;
+                return false;
+            }
         }
     }
 
     return true;
 }
 
-bool send_data(const void *data, int bytes)
+bool rl::send_data(const void *data, int bytes)
 { // returns false to abort outer function
     int sent;
     int total = 0;
@@ -173,7 +159,7 @@ bool send_data(const void *data, int bytes)
     return true;
 }
 
-void receive_python_input()
+void rl::receive_python_input()
 {
     if (!check_socket()) {return;}
 
@@ -218,100 +204,46 @@ void receive_python_input()
     }
 }
 
-void capture_and_send_data()
+void rl::capture_and_send_data()
 {
     if (!check_socket()) {return;}
 
-    if (terminal.requested)
-    {
-        if (!(terminal.dead || terminal.won || terminal.quit)) 
-        {
-            log::error("Terminal requested but no terminal value set to true");
-            return;
-        }
-
-        FrameHeader header{htonl(terminal.dead), htonl(terminal.won), htonl(terminal.quit), htonl(terminal.progress), 
-            htonl(0), htonl(0), htonl(0)};
-
-        if (!change_blocking_mode(python_socket, 0) ||
-            !send_data(&header, sizeof(header))) 
-        {
-            return;
-        }
-
-        change_blocking_mode(python_socket, 1);
-
-        reset_terminal();
-        return;
-    }
-
     if (sim.reset_pending) {return;}
 
-    CCDirector* director = CCDirector::sharedDirector();
-    CCScene* scene = director->getRunningScene();
+    capture_frame();
 
-    if (!scene) 
-    {
-        log::error("Failed to fetch Running Scene");
-        return;
-    }
-    if (!texture) 
-    {
-        log::error("No texture");
-        return;
-    }
-
-    texture->beginWithClear(0, 0, 0, 1);
-
-    kmGLMatrixMode(KM_GL_MODELVIEW);
-    kmGLPushMatrix();
-
-    kmGLScalef(1.0f / settings.render_scale, 1.0f / settings.render_scale, 1.0f);
-
-    scene->visit();
-
-    kmGLPopMatrix();
-
-    texture->end();
-
-    CCImage* image = texture->newCCImage(true);
-
-    if (!image) 
-    {
-        log::error("Failed to fetch image");
-        return;
-    }
-
-    auto* pixels = image->getData();
-
-    int width = image->getWidth();
-    int height = image->getHeight();
-    int bytes = width * height;
-
-    //log::info("Captured {}x{} frame, {} bytes", width, height, bytes);
-
-    FrameHeader header{htonl(0), htonl(0), htonl(0), htonl(0), 
-        htonl(width), htonl(height), htonl(bytes)};
-
-    gray.resize(width * height);
-    for (int i = 0; i < width * height; i++)
-    {
-        int index = i * 4;
-
-        gray[i] = static_cast<uint8_t>(
-            0.299f * pixels[index] +
-            0.587f * pixels[index + 1] +
-            0.114f * pixels[index + 2]
-        );
-    }
+    FrameHeader header{htonl(0), htonl(0), htonl(0), htonl(0)};
 
     if (!change_blocking_mode(python_socket, 0) ||
         !send_data(&header, sizeof(header)) || 
         !send_data(gray.data(), bytes)) 
-    {delete image; return;}
+    {return;}
 
     change_blocking_mode(python_socket, 1);
 
-    delete image;
     sim.frame_requested = false;
+}
+
+void rl::send_terminal_packet()
+{
+    if (!check_socket()) {return;}
+    
+    if (!(terminal.dead || terminal.won || terminal.quit)) 
+    {
+        log::error("Terminal requested but no terminal value set to true");
+        return;
+    }
+
+    FrameHeader header{htonl(terminal.dead), htonl(terminal.won), htonl(terminal.quit), htonl(terminal.progress)};
+
+    if (!change_blocking_mode(python_socket, 0) ||
+        !send_data(&header, sizeof(header))) 
+    {
+        return;
+    }
+
+    change_blocking_mode(python_socket, 1);
+
+    reset_terminal();
+    return;
 }

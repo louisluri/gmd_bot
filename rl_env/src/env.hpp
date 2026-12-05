@@ -7,10 +7,12 @@ namespace rl
     struct RLSettings 
     {
         int port = 5555;
-        bool debug_logging = false;
         float step_dt = 1.0f / 240.0f;
         int render_scale = 4;
+        bool debug_logging = false;
         bool use_startpos = true;
+        bool record_mode = false;
+        bool synchronous = false;
     };
 
     struct IconManager 
@@ -60,12 +62,9 @@ namespace rl
     extern IconManager icon_manager;
     extern SimulationState sim;
     extern TerminalState terminal;
+
+    void load_settings();
+    void reset_mod();
+    void reset_sim();
+    void reset_terminal();
 }
-
-void load_settings();
-
-void reset_mod();
-
-void reset_sim();
-
-void reset_terminal();
