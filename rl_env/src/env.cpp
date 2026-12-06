@@ -114,16 +114,10 @@ void rl::load_settings()
 void rl::reset_mod()
 {
     // Close Python connection
-    if (python_socket != INVALID_SOCKET) {
-        closesocket(python_socket);
-        python_socket = INVALID_SOCKET;
-    }
+    disconnect_socket(python_socket);
 
     // Close listening socket
-    if (sock != INVALID_SOCKET) {
-        closesocket(sock);
-        sock = INVALID_SOCKET;
-    }
+    disconnect_socket(sock);
 
     // Clean up Winsock
     if (socket_initialized) {
@@ -142,6 +136,10 @@ void rl::reset_mod()
 
     gray.clear();
 
+    width = 0;
+    height = 0;
+    bytes = 0;
+
     // Reset simulation
     sim = SimulationState{};
 
@@ -159,7 +157,7 @@ void rl::reset_sim()
     sim.jump_held = false;
     sim.step_requested = false;
     sim.injecting_input = false;
-    sim.frame_requested = true;
+    sim.first_frame_requested = true;
     sim.reset_pending = false;
 }
 

@@ -23,6 +23,9 @@ train = False
 save = True
 load = True
 
+macro_folder = "macros/Stereo Madness"
+macros = [f"{macro_folder}/{file}.bin" for file in ["0", "1"]]
+
 save_steps = 8000 # min number of steps between saves
 
 model_number = "00sp"
@@ -44,19 +47,13 @@ if save:
         with open(f"{save_folder}/metrics.csv", "w") as file:
             file.write(a.header + "\n")
 
-def get_reward(dead, won):
-    if dead:
-        return -1
-    else:
-        return 0
-
 step_counter = 0
 save_pending = False
 
 frames = deque(maxlen=num_frames)
 restart = True
 
-a.init(m.Model, train, load_file, save_folder, current_level == load_level)
+a.init(m.Model, train, load_file, save_folder, current_level == load_level, macros, num_frames)
 
 if train:
     print("training model...")
@@ -103,7 +100,7 @@ with socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
                 print(f"Level won after {percent}%. Waiting for respawn...")
 
             if train:
-                if a.step_model(None, get_reward(dead, won), percent, dead, won, quit, save_pending):
+                if a.step_model(None, h.get_reward(dead, won), percent, dead, won, quit, save_pending):
                     save_pending = False
 
             print()
@@ -135,7 +132,7 @@ with socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
             h.add_frame(frames, x)
 
             if train:
-                action = a.step_model(h.get_observation(frames), get_reward(dead, won))
+                action = a.step_model(h.get_observation(frames), h.get_reward(dead, won))
             else:
                 action = a.infer(h.get_observation(frames))
 

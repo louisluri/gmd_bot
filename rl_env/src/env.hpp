@@ -45,7 +45,7 @@ namespace rl
 		bool jump_held = false;
 		bool step_requested = false;
 		bool injecting_input = false;
-        bool frame_requested = false;
+        bool first_frame_requested = false;
         bool reset_pending = false;
     };
 

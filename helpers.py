@@ -1,8 +1,14 @@
 import torch
-import numpy as np
-import os
 import csv
+import struct
+from collections import deque
 
+def get_reward(dead, won):
+    if dead:
+        return -1
+    else:
+        return 0
+    
 def reset_buffer(frames, first_frame, num_frames):
     frames.clear()
 
@@ -52,3 +58,42 @@ def save_checkpoint(model, optim, step, episode, optim_step, history, folder):
         writer.writerows(history)
 
     print(f"Metrics saved")
+
+def load_macro(path):
+    with open(path, "rb") as file:
+        count, width, height = struct.unpack("<3I", file.read(12))
+
+        actions = torch.frombuffer(
+            bytearray(file.read(count)),
+            dtype=torch.uint8
+        )
+
+        frames = torch.frombuffer(
+            bytearray(file.read()),
+            dtype=torch.uint8
+        )
+
+        frames = frames.reshape(count, height, width)
+
+    return frames, actions
+
+def setup_macros(files, num_frames):
+    frame_buffer = deque(maxlen=num_frames)
+    macro_data = []
+    # organize macros
+    for file in files:
+        m_frames, m_actions = load_macro(file)
+
+        for i in range(len(m_frames)):
+            if i == 0:
+                reset_buffer(frame_buffer, m_frames[i], num_frames)
+                last_observation = get_observation(frame_buffer).detach().cpu()
+            elif i == len(m_frames) - 1:
+                macro_data.append((last_observation, int(m_actions[i]), get_reward(False, True), torch.zeros_like(last_observation), True))
+            else:
+                add_frame(frame_buffer, m_frames[i])
+                current_observation = get_observation(frame_buffer).detach().cpu()
+                macro_data.append((last_observation, int(m_actions[i]), get_reward(False, False), current_observation, False))
+                last_observation = current_observation
+
+    return macro_data

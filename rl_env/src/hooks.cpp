@@ -5,7 +5,9 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
+#include <Geode/modify/GameManager.hpp>
 
+#include <string_view>
 #include <chrono>
 #include <cstdint>
 #include <vector>
@@ -63,14 +65,11 @@ class $modify(MyGameLayer, GJBaseGameLayer)
 
         if (!settings.record_mode)
         {
-            if (terminal.requested)
+            if (sim.first_frame_requested) 
             {
-                send_terminal_packet();
-                return;
-            }
-            else if (sim.frame_requested) 
-            {
-                capture_and_send_data();
+                if (capture_and_send_data())
+                {sim.first_frame_requested = false;}
+                m_fields->accumulated_dt = 0.0f;
             }
 
             // Check whether Python sent a command
@@ -78,14 +77,17 @@ class $modify(MyGameLayer, GJBaseGameLayer)
         }
         else 
         {
-            if (sim.frame_requested)
+            if (!sim.reset_pending)
             {
-                capture_frame();
-                record_frame(false);
-
-                sim.frame_requested = false;
+                if (sim.first_frame_requested)
+                {
+                    capture_frame();
+                    record_frame(false);
+                    sim.first_frame_requested = false;
+                    m_fields->accumulated_dt = 0.0f;
+                }
+                sim.step_requested = true;
             }
-            sim.step_requested = true;
         }
 
         if (settings.synchronous)
@@ -130,16 +132,15 @@ class $modify(MyGameLayer, GJBaseGameLayer)
 
         if (!settings.record_mode)
         {
-            // request another frame
-            sim.frame_requested = true;
-
             if (terminal.requested) {send_terminal_packet();}
-            else if (sim.frame_requested) {capture_and_send_data();}
+            else {capture_and_send_data();}
         }
         else
         {
             capture_frame();
             record_frame(sim.jump_held);
+
+            if (terminal.requested) {terminal_recording();}
         }
     }
 };
@@ -169,6 +170,7 @@ class $modify(MyPlayLayer, PlayLayer)
     {
         if (m_levelLength <= 0.0f)
         {
+            log::error("Invalid level length");
             return 0;
         }
 
@@ -222,6 +224,11 @@ class $modify(MyPlayLayer, PlayLayer)
 
     bool init(GJGameLevel* level, bool dontCreateObjects) 
     {
+        reset_mod();
+
+        // settings that may have been changed
+        load_settings();
+        
         icon_manager.capture();
         icon_manager.apply_defaults();
 
@@ -233,23 +240,15 @@ class $modify(MyPlayLayer, PlayLayer)
 
         if (m_progressBar) {m_progressBar->setVisible(false);}
 
-        // settings that may have been changed
-        load_settings();
-
         load_start_positions();
 
-        // Set up socket
-        initialize_socket();
+        if (!settings.record_mode)
+        {
+            initialize_socket(); // Set up socket
+        }
 
         // initialize a texture to load new frames into
         initialize_texture();
-
-        reset_sim();
-        reset_terminal();
-
-        sim.injecting_input = true;
-        GJBaseGameLayer::handleButton(false, 1, true);
-        sim.injecting_input = false;
 
         return true;
     }
@@ -285,9 +284,6 @@ class $modify(MyPlayLayer, PlayLayer)
             }
         }
 
-        recorded_frames.clear();
-        recorded_actions.clear();
-
         reset_sim();
     }
     
@@ -313,8 +309,6 @@ class $modify(MyPlayLayer, PlayLayer)
     void playEndAnimationToPos(cocos2d::CCPoint position)
     {
         if (settings.debug_logging) {log::info("End anim hook called!");}
-
-        if (settings.record_mode) {save_recording();}
 
         terminal.progress = get_progress(10000); // 100%
         terminal.won = true;
@@ -352,5 +346,53 @@ class $modify(MyPlayLayer, PlayLayer)
         icon_manager.restore();
         
         PlayLayer::onQuit();
+
+        reset_mod();
+    }
+};
+
+class $modify(GameManager) 
+{
+    bool getGameVariable(char const* key) 
+    {
+        std::string_view id(key);
+
+        if (
+            id == "0177" || // CBS
+            id == "0176" || // COS
+            id == "0040" || // Show Percentage
+            id == "0115" || // Show FPS
+            id == "0179" || // Hitboxes on Death
+            id == "0129" || // Disable Portal Guide
+            id == "0060" || // Default Mini Icon
+            id == "0096" || // Switch Wave Trail Color	false
+            id == "0061" || // Switch Spider Teleport Color	false
+            id == "0062" || // Switch Dash Fire Color	false
+            id == "0145" || // Show Time	false
+            id == "0144" || // Audio Visualizer
+            id == "0197"	// Disable Wave Trail
+        )
+        {
+            return false;
+        }
+
+        if (
+            id == "0014" || // Disable Explosion Shake
+            id == "0072" || // Disable Gravity Effect
+            id == "0081" || // Disable Shake Effects
+            id == "0172" || // Disable Shake (2.2)
+            id == "0130" || // Enable Orb Guide
+            id == "0140" || // Disable Orb Scale
+            id == "0141" || // Disable Trigger Orb Scale
+            id == "0134" ||	// Hide Attempts
+            id == "0207" || // Disable Death Markers
+            id == "0196" || // Disable Player Trail
+            id == "0135" 	// Hide Practice Attempts
+        )
+        {
+            return true;
+        }
+
+        return GameManager::getGameVariable(key);
     }
 };

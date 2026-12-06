@@ -20,5 +20,5 @@ namespace rl
     void capture_frame();
 
     void record_frame(bool action);
-    void save_recording();
+    void terminal_recording();
 }

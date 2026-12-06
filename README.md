@@ -28,6 +28,8 @@ There will be diffrent "algo" files and model files to train with diffrent RL al
 
 ## How It Works
 
+**DO NOT Reset a level from within the pause menu. Pausing and playing is fine but to restart level please exit the level and go back in.**
+
 The Geode mod connects to Python through a socket.
 GD sends a frame scaled down by a scaling factor and in greyscale along with a boolean flag representing if the player died, won or quit.
 Python sends a 1 or 0 back to advance the game and control the player.

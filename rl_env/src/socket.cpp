@@ -20,11 +20,19 @@ bool rl::change_blocking_mode(SOCKET &socket, u_long mode)
         {
             if (mode == 0) {log::error("Failed to enable blocking mode!");}
             else {log::error("Failed to enable nonblocking mode!");}
-            closesocket(socket);
-            socket = INVALID_SOCKET;
+            disconnect_socket(socket);
             return false;
         }
     return true;
+}
+
+void rl::disconnect_socket(SOCKET &socket)
+{
+    if (socket != INVALID_SOCKET)
+    {
+        closesocket(socket);
+    }
+    socket = INVALID_SOCKET;
 }
 
 void rl::initialize_socket()
@@ -58,8 +66,7 @@ void rl::initialize_socket()
         == SOCKET_ERROR)
     {
         log::error("Failed to bind socket!");
-        closesocket(sock);
-        sock = INVALID_SOCKET;
+        disconnect_socket(sock);
         WSACleanup();
         return;
     }
@@ -67,8 +74,7 @@ void rl::initialize_socket()
     if (listen(sock, 1) == SOCKET_ERROR)
     {
         log::error("Failed to listen: {}", WSAGetLastError());
-        closesocket(sock);
-        sock = INVALID_SOCKET;
+        disconnect_socket(sock);
         WSACleanup();
         return;
     }
@@ -115,11 +121,9 @@ bool rl::check_socket()
                reinterpret_cast<const char*>(&timeout_ms), sizeof(timeout_ms)) == SOCKET_ERROR)
             {
                 log::error("Failed to set send timeout: {}", WSAGetLastError());
-                closesocket(python_socket);
-                python_socket = INVALID_SOCKET;
+                disconnect_socket(python_socket);
                 return false;
             }
-            sim.frame_requested = true;
 
             std::vector<uint32_t> meta = {htonl(width), htonl(height), htonl(bytes)};
 
@@ -128,13 +132,11 @@ bool rl::check_socket()
                 !change_blocking_mode(python_socket, 1))
             {
                 log::error("Failed to send frame data: {}", WSAGetLastError());
-                closesocket(python_socket);
-                python_socket = INVALID_SOCKET;
+                disconnect_socket(python_socket);
                 return false;
             }
         }
     }
-
     return true;
 }
 
@@ -150,8 +152,7 @@ bool rl::send_data(const void *data, int bytes)
         {
             if (sent == 0) {log::error("Send failed: Python disconnected");}
             else {log::error("Send failed: {}", WSAGetLastError());}
-            closesocket(python_socket);
-            python_socket = INVALID_SOCKET; 
+            disconnect_socket(python_socket);
             return false;
         }
         else {total += sent;}
@@ -191,24 +192,19 @@ void rl::receive_python_input()
         if (error != WSAEWOULDBLOCK)
         {
             log::error("Socket receive failed: {}", error);
-            closesocket(python_socket);
-            python_socket = INVALID_SOCKET;
+            disconnect_socket(python_socket);
         }
     }
     else if (received == 0)
     {
         log::info("Python disconnected!");
-
-        closesocket(python_socket);
-        python_socket = INVALID_SOCKET;
+        disconnect_socket(python_socket);
     }
 }
 
-void rl::capture_and_send_data()
+bool rl::capture_and_send_data()
 {
-    if (!check_socket()) {return;}
-
-    if (sim.reset_pending) {return;}
+    if (!check_socket()) {return false;}
 
     capture_frame();
 
@@ -216,12 +212,11 @@ void rl::capture_and_send_data()
 
     if (!change_blocking_mode(python_socket, 0) ||
         !send_data(&header, sizeof(header)) || 
-        !send_data(gray.data(), bytes)) 
-    {return;}
+        !send_data(gray.data(), bytes) ||
+        !change_blocking_mode(python_socket, 1)) 
+    {return false;}
 
-    change_blocking_mode(python_socket, 1);
-
-    sim.frame_requested = false;
+    return true;
 }
 
 void rl::send_terminal_packet()
@@ -245,5 +240,4 @@ void rl::send_terminal_packet()
     change_blocking_mode(python_socket, 1);
 
     reset_terminal();
-    return;
 }

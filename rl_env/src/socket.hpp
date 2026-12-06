@@ -21,11 +21,12 @@ namespace rl
     static_assert(sizeof(FrameHeader) == 16);
 
     bool change_blocking_mode(SOCKET &socket, u_long mode);
+    void disconnect_socket(SOCKET &socket);
     void initialize_socket();
     bool check_socket();
     bool send_data(const void *data, int bytes);
 
     void receive_python_input();
-    void capture_and_send_data();
+    bool capture_and_send_data();
     void send_terminal_packet();
 }

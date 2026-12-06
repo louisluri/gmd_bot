@@ -25,9 +25,11 @@ def soft_update(model, target_model, tau):
         target_param.data.copy_(tau * param.data + (1.0 - tau) * target_param.data)
 
 memory = deque(maxlen=20000)
+macro_memory = []
 
 # Hyperparameters
 batch_size = 128
+macro_ratio = 0.2
 min_to_train = 2000
 train_steps = 80000 # How many steps to decay epsilon for
 gamma = 0.99  # Discount factor
@@ -35,6 +37,9 @@ lr = 0.0001  # Learning rate
 eps_max = 0.9  # Exploration rate
 eps_min = 0.01
 tau = 0.005 # Small value, e.g., 0.5% update
+
+macro_batch_size = 0
+memory_batch_size = 0
 
 last_state = None
 last_action = None
@@ -55,11 +60,12 @@ step = 0
 episode = 0
 optim_step = 0 # gradient step count
 
-def init(model_class, train, load_file, folder, resume_level):
+def init(model_class, train, load_file, folder, resume_level, macros, num_frames):
 
     global m, o, target_m
     global save_folder
     global step, episode, optim_step
+    global macro_memory, macro_batch_size, memory_batch_size
 
     save_folder = folder
 
@@ -107,6 +113,13 @@ def init(model_class, train, load_file, folder, resume_level):
         for param in target_m.parameters():
             param.requires_grad = False
 
+        if macros:
+            macro_memory = h.setup_macros(macros, num_frames)
+            print("Macros Loaded!")
+
+    macro_batch_size = min(int(batch_size * macro_ratio), len(macro_memory))
+    memory_batch_size = batch_size - macro_batch_size
+
     print(f"Total parameters {sum(p.numel() for p in m.parameters()):,}\n")
 
 def prepare(state):
@@ -145,15 +158,15 @@ def step_model(state, reward=None, percent=None, dead=False, won=False, quit=Fal
 
     # train on data thats in memory
     if level_steps >= min_to_train:
-        batch = random.sample(memory, batch_size)
+        batch = random.sample(memory, memory_batch_size) + random.sample(macro_memory, macro_batch_size)
 
         states, actions, rewards, next_states, terminateds = zip(*batch)
 
         state_batch = prepare(torch.cat(states, dim=0))
-        action_batch = torch.tensor(actions).unsqueeze(1) # Needs to be [[a1], [a2]...]
+        action_batch = torch.tensor(actions, dtype=torch.long).unsqueeze(1) # Needs to be [[a1], [a2]...]
         reward_batch = torch.tensor(rewards).float()
         next_state_batch = prepare(torch.cat(next_states, dim=0))
-        terminal_batch = torch.tensor(terminateds).float()
+        terminal_batch = torch.tensor(terminateds, dtype=torch.bool, device=device)
 
         q_values = m(state_batch).gather(1, action_batch.to(device)).squeeze(1)
 
@@ -162,8 +175,7 @@ def step_model(state, reward=None, percent=None, dead=False, won=False, quit=Fal
             next_q_values = target_m(next_state_batch).max(1)[0]
 
         target_qs = reward_batch.clone().to(device)
-        non_final_mask = (terminal_batch == 0)
-        target_qs[non_final_mask] += gamma * next_q_values[non_final_mask]
+        target_qs[~terminal_batch] += gamma * next_q_values[~terminal_batch]
 
         l = F.smooth_l1_loss(q_values, target_qs) # Huber loss, less sensitive to outliers than MSE
         o.zero_grad()

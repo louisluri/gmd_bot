@@ -120,37 +120,44 @@ void rl::record_frame(bool action)
     recorded_actions.push_back(action);
 }
 
-void rl::save_recording()
+void rl::terminal_recording()
 {
-    std::filesystem::path folder = "Z:/home/user/Desktop/ml/gmd_bot/macros/";
+    if (terminal.won)
+    {
+        std::filesystem::path folder = "Z:/home/user/Desktop/ml/gmd_bot/macros/";
 
-    std::filesystem::create_directories(folder);
+        std::filesystem::create_directories(folder);
 
-    std::string level_name = PlayLayer::get()->m_level->m_levelName.c_str();
+        std::string level_name = PlayLayer::get()->m_level->m_levelName.c_str();
 
-    std::ofstream file(folder / (level_name + ".bin"), std::ios::binary);
+        std::ofstream file(folder / (level_name + ".bin"), std::ios::binary);
 
-    if (!file.is_open()) {return;}
+        if (!file.is_open()) {return;}
 
-    uint32_t count = recorded_actions.size();
+        uint32_t count = recorded_actions.size();
+        uint32_t w = width;
+        uint32_t h = height;
 
-    // Write the number of recorded frames
-    file.write(
-        reinterpret_cast<const char*>(&count),
-        sizeof(count)
-    );
+        // Write the number of recorded frames
+        file.write(reinterpret_cast<const char*>(&count), sizeof(count));
 
-    // Write all actions
-    file.write(
-        reinterpret_cast<const char*>(recorded_actions.data()),
-        recorded_actions.size()
-    );
+        // Write the width and height of each frame
+        file.write(reinterpret_cast<const char*>(&w), sizeof(w));
+        file.write(reinterpret_cast<const char*>(&h), sizeof(h));
 
-    // Write all frame pixels
-    file.write(
-        reinterpret_cast<const char*>(recorded_frames.data()),
-        recorded_frames.size()
-    );
+        // Write all actions
+        file.write(reinterpret_cast<const char*>(recorded_actions.data()), recorded_actions.size());
 
-    file.close();
+        // Write all frame pixels
+        file.write(reinterpret_cast<const char*>(recorded_frames.data()), recorded_frames.size());
+
+        file.close();
+
+        log::info("Macro saved!");
+    }
+
+    recorded_frames.clear();
+    recorded_actions.clear();
+
+    reset_terminal();
 }
