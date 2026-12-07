@@ -24,14 +24,13 @@ save = True
 load = True
 
 macro_folder = "macros/Stereo Madness"
-macros = [f"{macro_folder}/{file}.bin" for file in ["0", "1"]]
 
 save_steps = 8000 # min number of steps between saves
 
-model_number = "00sp"
+model_number = "00mac"
 current_level = "stereo_madness"
 
-load_episode = 2195
+load_episode = 1429
 load_level = "stereo_madness"
 
 model_folder = f"saves/{a.code}_{m.code}{model_number}"
@@ -53,7 +52,7 @@ save_pending = False
 frames = deque(maxlen=num_frames)
 restart = True
 
-a.init(m.Model, train, load_file, save_folder, current_level == load_level, macros, num_frames)
+a.init(m.Model, train, load_file, save_folder, current_level == load_level, macro_folder, num_frames)
 
 if train:
     print("training model...")

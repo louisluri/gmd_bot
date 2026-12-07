@@ -29,7 +29,7 @@ macro_memory = []
 
 # Hyperparameters
 batch_size = 128
-macro_ratio = 0.2
+macro_ratio = 0.25
 min_to_train = 2000
 train_steps = 80000 # How many steps to decay epsilon for
 gamma = 0.99  # Discount factor
@@ -60,7 +60,7 @@ step = 0
 episode = 0
 optim_step = 0 # gradient step count
 
-def init(model_class, train, load_file, folder, resume_level, macros, num_frames):
+def init(model_class, train, load_file, folder, resume_level, macro_folder, num_frames):
 
     global m, o, target_m
     global save_folder
@@ -113,12 +113,15 @@ def init(model_class, train, load_file, folder, resume_level, macros, num_frames
         for param in target_m.parameters():
             param.requires_grad = False
 
-        if macros:
-            macro_memory = h.setup_macros(macros, num_frames)
+        if macro_folder:
+            macro_memory = h.setup_macros(macro_folder, num_frames)
             print("Macros Loaded!")
 
     macro_batch_size = min(int(batch_size * macro_ratio), len(macro_memory))
     memory_batch_size = batch_size - macro_batch_size
+
+    print(f"Mem Batch size: {memory_batch_size}")
+    print(f"Mac Batch size: {macro_batch_size}")
 
     print(f"Total parameters {sum(p.numel() for p in m.parameters()):,}\n")
 
@@ -193,7 +196,7 @@ def step_model(state, reward=None, percent=None, dead=False, won=False, quit=Fal
             history = []
             return True
     else:
-        if episode % 3 == 1:
+        if episode % 5 == 1:
             current_eps = 0
         else:
             current_eps = max(eps_min, eps_max - (eps_max - eps_min) * (level_steps / train_steps))  # Linear decay of epsilon

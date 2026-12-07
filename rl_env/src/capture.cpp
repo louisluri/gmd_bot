@@ -130,9 +130,35 @@ void rl::terminal_recording()
 
         std::string level_name = PlayLayer::get()->m_level->m_levelName.c_str();
 
-        std::ofstream file(folder / (level_name + ".bin"), std::ios::binary);
+        folder /= level_name;
 
-        if (!file.is_open()) {return;}
+        std::filesystem::create_directories(folder);
+
+        int number = 0;
+
+        for (const auto& entry : std::filesystem::directory_iterator(folder))
+        {
+            if (entry.is_regular_file() && entry.path().extension() == ".bin")
+            {
+                std::string name = entry.path().stem().string();
+
+                if (name.starts_with(level_name))
+                {
+                    std::string suffix = name.substr(level_name.size());
+                    number = std::max(number, std::stoi(suffix) + 1);
+                }
+            }
+        }
+
+        std::filesystem::path path = folder / (level_name + std::to_string(number) + ".bin");
+
+        std::ofstream file(path, std::ios::binary);
+
+        if (!file.is_open()) 
+        {
+            log::error("Failed to open macro file!");
+            return;
+        }
 
         uint32_t count = recorded_actions.size();
         uint32_t w = width;

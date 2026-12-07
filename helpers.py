@@ -2,6 +2,7 @@ import torch
 import csv
 import struct
 from collections import deque
+from pathlib import Path
 
 def get_reward(dead, won):
     if dead:
@@ -77,11 +78,11 @@ def load_macro(path):
 
     return frames, actions
 
-def setup_macros(files, num_frames):
+def setup_macros(folder, num_frames):
     frame_buffer = deque(maxlen=num_frames)
     macro_data = []
     # organize macros
-    for file in files:
+    for file in Path(folder).glob("*.bin"):
         m_frames, m_actions = load_macro(file)
 
         for i in range(len(m_frames)):

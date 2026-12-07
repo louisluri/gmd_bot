@@ -13,9 +13,10 @@ torch.set_num_threads(1) # Makes the state prep operations more efficient
 port = 5555
 header_size = 16
 
-level_name = "Stereo Madness"
-macro_number = "1"
-path = f"macros/{level_name}/{macro_number}.bin"
+level_name = "Hexagon Force"
+group_name = level_name
+macro_number = "0"
+path = f"macros/{group_name}/{level_name}{macro_number}.bin"
 
 frames, actions = h.load_macro(path)
 frames = frames.numpy()

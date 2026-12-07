@@ -140,6 +140,9 @@ void rl::reset_mod()
     height = 0;
     bytes = 0;
 
+    recorded_frames.clear();
+    recorded_actions.clear();
+
     // Reset simulation
     sim = SimulationState{};
 

@@ -8,7 +8,7 @@ model = "dqn_ffnn00sp"
 levels = ["stereo_madness"]
 colors = ['indigo', 'g', "#8A2BE2", 'b', 'c', 'g', 'y', 'orange', 'r', 'darkred']
 
-window = 1000
+window = 50
 for i in range(len(levels)):
     df = pd.read_csv(f"saves/{model}/{levels[i]}/metrics.csv")
 
